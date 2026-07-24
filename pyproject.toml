@@ -1,0 +1,13 @@
+[project]
+name = "service-export-settlement-ledger"
+version = "1.0.0"
+description = "Settlement backend for cross-border service delivery contracts"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.setuptools]
+packages = ["app"]

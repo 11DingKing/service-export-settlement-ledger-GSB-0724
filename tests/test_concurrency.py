@@ -19,7 +19,6 @@ from app.models.contract import LineItemType
 
 
 def _setup_contract_and_invoice(db_session_factory):
-    from app.database import SessionLocal
     db = db_session_factory()
     try:
         data = ContractCreate(
@@ -63,19 +62,15 @@ def _setup_contract_and_invoice(db_session_factory):
 
 
 class TestConcurrency:
-    def test_concurrent_payments_do_not_exceed_unpaid(self, db_session):
-        from app.database import engine
-        from sqlalchemy.orm import sessionmaker
-        SessionFactory = sessionmaker(bind=engine)
-
-        inv_id, contract_id = _setup_contract_and_invoice(SessionFactory)
+    def test_concurrent_payments_do_not_exceed_unpaid(self, db_session, db_session_factory):
+        inv_id, contract_id = _setup_contract_and_invoice(db_session_factory)
 
         errors = []
         results = []
         lock = threading.Lock()
 
         def pay(txn_id, amount):
-            db = SessionFactory()
+            db = db_session_factory()
             try:
                 try:
                     pmt = receive_payment(
@@ -107,7 +102,7 @@ class TestConcurrency:
         t1.join()
         t2.join()
 
-        db = SessionFactory()
+        db = db_session_factory()
         try:
             from app.models.invoice import Invoice
             inv = db.get(Invoice, inv_id)
@@ -120,7 +115,6 @@ class TestConcurrency:
             db.close()
 
     def test_duplicate_transaction_idempotent(self, db_session):
-        from app.database import SessionLocal
         contract = create_contract(
             db_session,
             ContractCreate(

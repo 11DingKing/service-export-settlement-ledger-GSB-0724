@@ -44,8 +44,13 @@ def calculate_sla_penalty(
         actual = D(actual_metrics[metric_name])
         threshold = D(rule.threshold)
         penalty_value = D(rule.penalty_value)
+        direction = getattr(rule, "breach_direction", "below")
 
-        breach_amount = max(ZERO, actual - threshold)
+        if direction == "above":
+            breach_amount = max(ZERO, actual - threshold)
+        else:
+            breach_amount = max(ZERO, threshold - actual)
+
         if breach_amount > ZERO:
             if rule.penalty_type == "percentage":
                 total_penalty += percentage_of(base, penalty_value)

@@ -126,32 +126,36 @@ def _create_invoice_with_lines(
             }
         )
 
-    subtotal, rounding_diff = sum_rounded([d["line_amount"] for d in invoice_lines_data])
+    subtotal, rounding_diff = sum_rounded(line_amounts_raw)
 
     discount_amount = calculate_tiered_discount(subtotal, contract.discount_tiers)
     penalty_amount = ZERO
     if sla_metrics:
         penalty_amount = calculate_sla_penalty(subtotal, contract.sla_penalty_rules, sla_metrics)
 
-    net_before_fx = round_money(subtotal - discount_amount + penalty_amount)
+    net_before_fx = round_money(subtotal - discount_amount - penalty_amount)
     total_with_rounding = round_money(net_before_fx + rounding_diff)
 
     fx_rate = None
     fx_version = None
+    invoice_currency = contract.currency
+    total_amount = total_with_rounding
+
     if target_currency != contract.currency:
         total_invoice_ccy, fx_rate, fx_version = convert_amount(
             db, total_with_rounding, contract.currency, target_currency, invoice_date
         )
         invoice_currency = target_currency
+        converted_lines = []
         for ld in invoice_lines_data:
-            ld["line_amount"] = round_money(D(ld["line_amount"]) * fx_rate)
+            converted_line_amount = round_money(D(ld["line_amount"]) * fx_rate)
+            converted_lines.append({**ld, "line_amount": converted_line_amount})
+        invoice_lines_data = converted_lines
         subtotal = round_money(subtotal * fx_rate)
         discount_amount = round_money(discount_amount * fx_rate)
         penalty_amount = round_money(penalty_amount * fx_rate)
+        rounding_diff = round_money(rounding_diff * fx_rate)
         total_amount = round_money(total_invoice_ccy)
-    else:
-        invoice_currency = contract.currency
-        total_amount = total_with_rounding
 
     for ld in invoice_lines_data:
         ld["discount_amount"] = round_money(
@@ -161,7 +165,7 @@ def _create_invoice_with_lines(
             D(ld["line_amount"]) * penalty_amount / subtotal if subtotal != ZERO else ZERO
         )
         ld["net_amount"] = round_money(
-            D(ld["line_amount"]) - D(ld["discount_amount"]) + D(ld["penalty_amount"])
+            D(ld["line_amount"]) - D(ld["discount_amount"]) - D(ld["penalty_amount"])
         )
 
     invoice = Invoice(
@@ -210,7 +214,6 @@ def _create_invoice_with_lines(
 def create_invoice_from_milestones(
     db: Session, data: InvoiceCreateFromMilestone
 ) -> Invoice:
-    contract = db.get(Contract, data.milestone_ids[0] if False else None)
     first_ms = db.get(Milestone, data.milestone_ids[0])
     if not first_ms:
         raise ValueError("Milestone not found")
@@ -291,7 +294,7 @@ def issue_invoice(db: Session, invoice_id: int) -> Invoice:
             {
                 "description": line.description,
                 "line_type": line.line_type,
-                "net_amount": line.net_amount,
+                "line_amount": line.line_amount,
             }
         )
 

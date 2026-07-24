@@ -14,12 +14,13 @@ def make_tier(lower, upper, pct, sort_order=0):
     return t
 
 
-def make_sla_rule(metric, threshold, ptype, value, desc=None):
+def make_sla_rule(metric, threshold, ptype, value, desc=None, breach_direction="below"):
     r = SLAPenaltyRule()
     r.metric_name = metric
     r.threshold = D(threshold)
     r.penalty_type = ptype
     r.penalty_value = D(value)
+    r.breach_direction = breach_direction
     r.description = desc
     return r
 
@@ -62,12 +63,12 @@ class TestSLAPenalty:
         assert penalty == D("0")
 
     def test_fixed_penalty(self):
-        rules = [make_sla_rule("response_time_ms", "500", "fixed", "1000")]
+        rules = [make_sla_rule("response_time_ms", "500", "fixed", "1000", breach_direction="above")]
         penalty = calculate_sla_penalty(D("10000"), rules, {"response_time_ms": D("750")})
         assert penalty == D("1000.000000")
 
     def test_per_unit_penalty(self):
-        rules = [make_sla_rule("downtime_min", "0", "per_unit", "50")]
+        rules = [make_sla_rule("downtime_min", "0", "per_unit", "50", breach_direction="above")]
         penalty = calculate_sla_penalty(D("10000"), rules, {"downtime_min": D("120")})
         assert penalty == D("6000.000000")
 

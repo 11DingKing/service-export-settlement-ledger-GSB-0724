@@ -51,10 +51,10 @@ def test_sum_rounded_tracks_difference():
     assert total == D("0.009")
     assert diff == ZERO
 
-    values2 = [D("0.0005"), D("0.0005"), D("0.0005")]
+    values2 = [D("0.0000004"), D("0.0000004"), D("0.0000004")]
     total2, diff2 = sum_rounded(values2)
-    assert total2 == D("0.003")
-    assert diff2 == D("-0.001500") or diff2 == round_money(D("0.0015") - D("0.003"))
+    assert total2 == D("0.000000")
+    assert diff2 == D("0.000001")
 
 
 def test_percentage_of():

@@ -114,11 +114,11 @@ def record_invoice_issued(
 
     for line in lines:
         account = revenue_account_map.get(line.get("line_type", ""), "5001")
-        net = round_money(D(line["net_amount"]))
+        gross = round_money(D(line["line_amount"]))
         entry_lines.append(
             {
                 "account_code": account,
-                "credit": net,
+                "credit": gross,
                 "description": f"Revenue: {line['description']} - Invoice {invoice_number}",
             }
         )
@@ -228,11 +228,12 @@ def record_payment_received(
                     }
                 )
     else:
+        converted_pmt = round_money(pmt_amt * D(exchange_rate))
         entry_lines.append(
             {
                 "account_code": "4001",
-                "debit": pmt_amt,
-                "description": f"Cash received ({payment_currency}) - Payment {payment_number}",
+                "debit": converted_pmt,
+                "description": f"Cash received ({payment_currency}) converted at {exchange_rate} - Payment {payment_number}",
             }
         )
         entry_lines.append(
@@ -242,7 +243,6 @@ def record_payment_received(
                 "description": f"AR cleared ({invoice_currency}) - Payment {payment_number}",
             }
         )
-        converted_pmt = round_money(pmt_amt * D(exchange_rate))
         fx_diff = round_money(converted_pmt - applied)
         if fx_diff != ZERO:
             if fx_diff > ZERO:
@@ -269,7 +269,7 @@ def record_payment_received(
         reference_id=payment_id,
         reference_type="payment",
         lines=entry_lines,
-        currency=payment_currency,
+        currency=invoice_currency,
     )
 
 
@@ -293,16 +293,6 @@ def record_refund(
             "account_code": "4001",
             "credit": amt,
             "description": f"Cash refunded - {refund_number} for Invoice {invoice_number}",
-        },
-        {
-            "account_code": "5301",
-            "debit": amt,
-            "description": f"Refund expense - {refund_number}",
-        },
-        {
-            "account_code": "5001",
-            "credit": amt,
-            "description": f"Revenue reversed - refund {refund_number}",
         },
     ]
     return _create_entries(

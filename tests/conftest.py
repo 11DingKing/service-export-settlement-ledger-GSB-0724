@@ -1,6 +1,6 @@
 import os
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
 
@@ -16,23 +16,25 @@ TEST_DATABASE_URL = os.getenv(
 
 
 @pytest.fixture(scope="session")
-def engine():
+def db_engine():
     engine = create_engine(TEST_DATABASE_URL)
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-    return engine
+    yield engine
+    Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 @pytest.fixture(scope="session")
-def connection(engine):
-    with engine.connect() as conn:
+def db_connection(db_engine):
+    with db_engine.connect() as conn:
         yield conn
 
 
 @pytest.fixture(autouse=True)
-def setup_db(connection, engine):
-    transaction = connection.begin()
-    session = sessionmaker(bind=connection)()
+def setup_db(db_connection, db_engine):
+    transaction = db_connection.begin()
+    session = sessionmaker(bind=db_connection)()
 
     seed_rates(session)
 
@@ -54,6 +56,12 @@ def setup_db(connection, engine):
 @pytest.fixture
 def db_session(setup_db):
     yield setup_db
+
+
+@pytest.fixture
+def db_session_factory(db_engine):
+    factory = sessionmaker(bind=db_engine, autocommit=False, autoflush=False)
+    yield factory
 
 
 @pytest.fixture

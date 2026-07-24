@@ -149,6 +149,7 @@ class SLAPenaltyRule(Base):
     threshold: Mapped[Decimal] = mapped_column(Numeric(20, 6), nullable=False)
     penalty_type: Mapped[str] = mapped_column(String(20), nullable=False, default="percentage")
     penalty_value: Mapped[Decimal] = mapped_column(Numeric(20, 6), nullable=False)
+    breach_direction: Mapped[str] = mapped_column(String(10), nullable=False, default="below")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     contract: Mapped["Contract"] = relationship(back_populates="sla_penalty_rules")

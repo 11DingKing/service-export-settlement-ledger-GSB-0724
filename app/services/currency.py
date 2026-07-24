@@ -51,7 +51,7 @@ def get_rate(
             )
         return round_money(D("1") / reverse.rate), reverse.version
 
-    return rate.rate, rate.version
+    return round_money(rate.rate), rate.version
 
 
 def convert_amount(
@@ -78,7 +78,6 @@ def create_rate(
         .where(
             ExchangeRate.from_currency == from_currency,
             ExchangeRate.to_currency == to_currency,
-            ExchangeRate.effective_date == effective_date,
         )
         .order_by(desc(ExchangeRate.version))
         .limit(1)
@@ -89,7 +88,7 @@ def create_rate(
     new_rate = ExchangeRate(
         from_currency=from_currency,
         to_currency=to_currency,
-        rate=D(rate),
+        rate=round_money(D(rate)),
         effective_date=effective_date,
         version=version,
     )

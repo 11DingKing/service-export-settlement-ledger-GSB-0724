@@ -38,6 +38,7 @@ class InvoiceCreateFromMilestone(BaseModel):
     invoice_date: date
     due_date: date
     currency: str
+    sla_metrics: Optional[dict[str, Decimal]] = None
     notes: Optional[str] = None
 
 

@@ -75,6 +75,7 @@ def create_contract(db: Session, data: ContractCreate) -> Contract:
                 threshold=round_money(sr.threshold),
                 penalty_type=sr.penalty_type,
                 penalty_value=round_money(sr.penalty_value),
+                breach_direction=sr.breach_direction,
                 description=sr.description,
             )
         )

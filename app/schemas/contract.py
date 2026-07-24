@@ -71,6 +71,7 @@ class SLAPenaltyRuleCreate(BaseModel):
     threshold: Decimal
     penalty_type: str = "percentage"
     penalty_value: Decimal
+    breach_direction: str = "below"
     description: Optional[str] = None
 
 
@@ -81,6 +82,7 @@ class SLAPenaltyRuleResponse(BaseModel):
     threshold: Decimal
     penalty_type: str
     penalty_value: Decimal
+    breach_direction: str
     description: Optional[str]
 
 

@@ -60,12 +60,16 @@ def _get_unpaid_amount(invoice: Invoice) -> Decimal:
     return round_money(
         D(invoice.total_amount)
         - D(invoice.paid_amount)
-        - D(invoice.refunded_amount)
+        + D(invoice.refunded_amount)
         - D(invoice.written_off_amount)
     )
 
 
 def receive_payment(db: Session, data: PaymentCreate) -> Payment:
+    contract = db.get(Contract, data.contract_id)
+    if not contract:
+        raise ValueError(f"Contract {data.contract_id} not found")
+
     existing = db.execute(
         select(Payment).where(Payment.external_transaction_id == data.external_transaction_id)
     ).scalar_one_or_none()
@@ -74,10 +78,6 @@ def receive_payment(db: Session, data: PaymentCreate) -> Payment:
             f"Payment with external_transaction_id '{data.external_transaction_id}' already exists "
             f"(payment_number={existing.payment_number})"
         )
-
-    contract = db.get(Contract, data.contract_id)
-    if not contract:
-        raise ValueError(f"Contract {data.contract_id} not found")
 
     payment_amount = round_money(data.amount)
     payment_ccy = data.currency.upper()
@@ -94,12 +94,20 @@ def receive_payment(db: Session, data: PaymentCreate) -> Payment:
         notes=data.notes,
     )
     db.add(payment)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise DuplicatePaymentError(
+            f"Payment with external_transaction_id '{data.external_transaction_id}' already exists "
+            f"(concurrent duplicate detected)"
+        )
 
     remaining_payment = payment_amount
     total_applied_in_invoice_ccy = ZERO
     fx_rate_used = None
     fx_version_used = None
+    invoices = []
 
     if data.invoice_ids:
         invoices = list(
@@ -163,9 +171,9 @@ def receive_payment(db: Session, data: PaymentCreate) -> Payment:
     payment.exchange_rate = fx_rate_used
     payment.exchange_rate_version = fx_version_used
 
-    first_invoice = invoices[0] if data.invoice_ids else None
+    first_invoice = invoices[0] if invoices else None
     invoice_ccy_for_entry = first_invoice.currency if first_invoice else payment_ccy
-    applied_for_entry = total_applied_in_invoice_ccy if data.invoice_ids else ZERO
+    applied_for_entry = total_applied_in_invoice_ccy if invoices else ZERO
     fx_for_entry = fx_rate_used if fx_rate_used else D("1")
 
     record_payment_received(

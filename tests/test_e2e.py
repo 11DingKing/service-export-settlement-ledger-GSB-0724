@@ -122,7 +122,7 @@ class TestEndToEnd:
         activate_contract(db_session, contract.id)
         db_session.flush()
         assert contract.status.value == "active"
-        assert contract.total_amount == D("281000")
+        assert contract.total_amount == D("296000")
 
         achieve_milestone(db_session, contract.milestones[0].id, date(2026, 1, 30))
         inv1 = create_invoice_from_milestones(

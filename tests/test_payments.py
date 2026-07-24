@@ -14,7 +14,7 @@ from app.models.contract import (
 from app.models.invoice import Invoice, InvoiceLine, InvoiceStatus
 from app.services.accounting import get_trial_balance
 from app.services.contract_service import activate_contract, achieve_milestone, create_contract
-from app.services.decimal_utils import D
+from app.services.decimal_utils import D, round_money
 from app.services.invoice_service import (
     InvalidInvoiceStatusError,
     create_invoice_from_milestones,
@@ -157,7 +157,7 @@ class TestPayments:
                 contract_id=contract.id,
                 payment_date=date(2026, 4, 10),
                 currency="USD",
-                amount=round(half, 6),
+                amount=half,
                 payer="Acme Overseas Ltd",
                 invoice_ids=[inv.id],
             ),
@@ -204,7 +204,8 @@ class TestPayments:
         ms = contract.milestones[0]
         inv = _achieve_and_invoice(db_session, contract.id, ms.id, inv_ccy="CNY")
 
-        usd_amount = round(D(inv.total_amount) / D("7.24"), 6)
+        usd_amount = D(inv.total_amount) / D("7.24")
+        usd_amount = round_money(usd_amount)
         payment = receive_payment(
             db_session,
             PaymentCreate(
